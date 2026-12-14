@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}Scan History — PhishGuard Sentinel{% endblock %}
+
+{% block content %}
+<section class="panel history-panel">
+    <div class="panel-header">
+        <div>
+            <span class="eyebrow">AUDIT LOG</span>
+            <h1>Scan History ({{ stats.total_scans }})</h1>
+            <p class="panel-sub">Search or filter your locally stored SQLite scan assessments.</p>
+        </div>
+        <div class="panel-actions">
+            <a href="{{ url_for('index') }}" class="btn btn-primary">New Scan</a>
+            {% if scans %}
+            <form action="{{ url_for('clear_scan_history') }}" method="POST" class="inline-form"
+                  onsubmit="return confirm('Delete all saved scan records?');">
+                <input type="hidden" name="next" value="history">
+                <button type="submit" class="btn btn-danger-ghost">Clear All</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if cleared %}
+    <div class="alert alert-info" role="status">
+        <span>Scan history has been cleared.</span>
+    </div>
+    {% endif %}
+
+    {% if scans %}
+    <div class="filter-bar">
+        <input
+            type="text"
+            id="history-search"
+            class="filter-input"
+            placeholder="Filter by URL or hostname..."
+            aria-label="Filter scan history by URL"
+        >
+        <select id="risk-filter" class="filter-select" aria-label="Filter by risk level">
+            <option value="all">All Risk Levels</option>
+            <option value="high">High Risk Only</option>
+            <option value="medium">Medium Risk Only</option>
+            <option value="low">Low Risk Only</option>
+        </select>
+    </div>
+
+    <div class="table-wrap">
+        <table class="scan-table" id="history-table">
+            <thead>
+                <tr>
+                    <th>Target URL</th>
+                    <th>Risk Score</th>
+                    <th>Classification</th>
+                    <th>Indicators</th>
+                    <th>Scanned At</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in scans %}
+                <tr data-url="{{ item.normalized_url | lower }}" data-risk="{{ item.risk_slug }}">
+                    <td class="url-cell" title="{{ item.normalized_url }}">
+                        <code>{{ item.normalized_url }}</code>
+                    </td>
+                    <td>
+                        <span class="score-inline score-{{ item.risk_slug }}">{{ item.risk_score }}/100</span>
+                    </td>
+                    <td>
+                        <span class="risk-badge risk-{{ item.risk_slug }}">{{ item.risk_level }}</span>
+                    </td>
+                    <td>{{ item.indicator_count }}</td>
+                    <td class="time-cell">{{ item.scanned_at }}</td>
+                    <td class="action-cell">
+                        <a href="{{ url_for('scan_result', scan_id=item.id) }}" class="btn btn-sm">Inspect</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p id="no-filter-matches" class="empty-state hidden">No saved scans match your filter.</p>
+    {% else %}
+    <div class="empty-state">
+        <p>Your scan history is empty. Head back to the scanner to analyze a URL.</p>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

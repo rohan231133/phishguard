@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Scan Not Found — PhishGuard Sentinel{% endblock %}
+
+{% block content %}
+<section class="panel empty-state-card">
+    <span class="eyebrow">404 &bull; NOT FOUND</span>
+    <h1>{% if scan_id %}Scan #{{ scan_id }} Not Found{% else %}Page Not Found{% endif %}</h1>
+    <p>That scan record may have been cleared or the URL is incorrect.</p>
+    <a href="{{ url_for('index') }}" class="btn btn-primary">Return to Scanner</a>
+</section>
+{% endblock %}

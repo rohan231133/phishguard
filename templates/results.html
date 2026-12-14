@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Scan Report ({{ scan.risk_level }}) — PhishGuard Sentinel{% endblock %}
+
+{% block content %}
+<div class="top-actions">
+    <a href="{{ url_for('index') }}" class="btn btn-ghost">&larr; Back to Scanner</a>
+    <a href="{{ url_for('history') }}" class="btn btn-ghost">All Scan History</a>
+</div>
+
+<section class="panel result-hero result-{{ scan.risk_slug }}">
+    <div class="gauge-wrap" aria-label="Risk score {{ scan.risk_score }} out of 100">
+        {% set circumference = 326.73 %}
+        {% set offset = circumference - (circumference * scan.risk_score / 100) %}
+        <svg class="risk-gauge" viewBox="0 0 120 120" width="144" height="144">
+            <circle class="gauge-track" cx="60" cy="60" r="52" stroke-width="10" fill="none"/>
+            <circle
+                class="gauge-fill gauge-{{ scan.risk_slug }}"
+                cx="60"
+                cy="60"
+                r="52"
+                stroke-width="10"
+                fill="none"
+                stroke-dasharray="{{ circumference }}"
+                stroke-dashoffset="{{ offset }}"
+                stroke-linecap="round"
+                transform="rotate(-90 60 60)"
+            />
+        </svg>
+        <div class="gauge-center">
+            <span class="gauge-score">{{ scan.risk_score }}</span>
+            <span class="gauge-max">/ 100</span>
+        </div>
+    </div>
+
+    <div class="result-meta">
+        <div class="result-badges">
+            <span class="risk-badge risk-{{ scan.risk_slug }} badge-lg">{{ scan.risk_level }}</span>
+            <span class="timestamp-pill">Scanned: {{ scan.scanned_at }}</span>
+        </div>
+
+        <h1 class="result-title">Threat Assessment Report</h1>
+
+        <div class="inspected-url-box">
+            <span class="box-label">Inspected URL (Displayed as plain text for safety)</span>
+            <code class="inspected-url">{{ scan.normalized_url }}</code>
+        </div>
+
+        <p class="result-summary">{{ scan.summary }}</p>
+    </div>
+</section>
+
+<section class="telemetry-grid" aria-label="URL Structural Breakdown">
+    <div class="telemetry-card panel">
+        <span class="telemetry-label">Hostname</span>
+        <strong class="telemetry-value mono">{{ scan.hostname }}</strong>
+    </div>
+    <div class="telemetry-card panel">
+        <span class="telemetry-label">Protocol / HTTPS</span>
+        <strong class="telemetry-value {% if scan.uses_https %}text-low{% else %}text-medium{% endif %}">
+            {{ scan.scheme | upper }} ({{ "Encrypted" if scan.uses_https else "Not HTTPS" }})
+        </strong>
+    </div>
+    <div class="telemetry-card panel">
+        <span class="telemetry-label">Host Type</span>
+        <strong class="telemetry-value">
+            {{ "Raw IP Address" if scan.is_ip_address else "Domain Name" }}
+        </strong>
+    </div>
+    <div class="telemetry-card panel">
+        <span class="telemetry-label">Subdomain Levels</span>
+        <strong class="telemetry-value">{{ scan.subdomain_count }}</strong>
+    </div>
+    <div class="telemetry-card panel">
+        <span class="telemetry-label">URL Length</span>
+        <strong class="telemetry-value">{{ scan.url_length }} chars</strong>
+    </div>
+    <div class="telemetry-card panel">
+        <span class="telemetry-label">Obfuscation Signals</span>
+        <strong class="telemetry-value">
+            {{ scan.percent_encoded_count }} %XX
+            {% if scan.has_punycode %}&bull; Punycode{% endif %}
+            {% if scan.has_userinfo %}&bull; @ Symbol{% endif %}
+        </strong>
+    </div>
+</section>
+
+<section class="panel indicators-panel">
+    <div class="panel-header">
+        <div>
+            <h2>Detected Phishing Indicators ({{ scan.indicators | length }})</h2>
+            <p class="panel-sub">Each rule adds weighted points based on how strongly it correlates with phishing URLs.</p>
+        </div>
+    </div>
+
+    {% if scan.indicators %}
+    <div class="indicators-list">
+        {% for ind in scan.indicators %}
+        <article class="indicator-card severity-{{ ind.severity }}">
+            <div class="indicator-top">
+                <div class="indicator-heading">
+                    <span class="severity-badge severity-{{ ind.severity }}">{{ ind.severity | upper }}</span>
+                    <h3>{{ ind.title }}</h3>
+                </div>
+                <div class="indicator-tags">
+                    <span class="category-tag">{{ ind.category }}</span>
+                    <span class="points-tag">+{{ ind.points }} pts</span>
+                </div>
+            </div>
+            <div class="indicator-evidence">
+                <span class="evidence-label">Finding:</span>
+                <code>{{ ind.evidence }}</code>
+            </div>
+            <p class="indicator-explanation">{{ ind.explanation }}</p>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="clean-indicators-box">
+        <h3>No Common Heuristic Indicators Triggered</h3>
+        <p>
+            Static analysis found no suspicious keywords, raw IP hostnames, excessive subdomains,
+            misleading domain tricks, heavy URL encoding, or missing HTTPS.
+        </p>
+    </div>
+    {% endif %}
+</section>
+
+<section class="disclaimer-box panel" role="note">
+    <strong>Security Advisory:</strong> {{ scan.disclaimer }}
+</section>
+{% endblock %}

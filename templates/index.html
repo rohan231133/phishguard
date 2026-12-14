@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+
+{% block title %}PhishGuard Sentinel — Phishing URL Scanner{% endblock %}
+
+{% block content %}
+<section class="hero-card panel">
+    <div class="hero-header">
+        <span class="eyebrow">SOC URL INSPECTION CONSOLE</span>
+        <h1>Inspect any link safely before you click.</h1>
+        <p class="hero-desc">
+            Paste a website URL below. PhishGuard Sentinel dissects domain patterns,
+            keywords, encoding tricks, and HTTPS usage in real time &mdash; without ever
+            connecting to the target site.
+        </p>
+    </div>
+
+    {% if error_message %}
+    <div class="alert alert-error" role="alert">
+        <span class="alert-badge">INVALID URL</span>
+        <span>{{ error_message }}</span>
+    </div>
+    {% endif %}
+
+    <form id="scan-form" class="scanner-form" action="{{ url_for('scan_form') }}" method="POST" novalidate>
+        <div class="input-group">
+            <span class="input-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="7"/>
+                    <path d="M20 20l-3.5-3.5"/>
+                </svg>
+            </span>
+            <input
+                id="url-input"
+                name="url"
+                type="text"
+                class="url-input"
+                placeholder="Paste a URL to inspect (e.g., https://example.com/login)"
+                value="{{ submitted_url }}"
+                autocomplete="off"
+                spellcheck="false"
+                required
+                aria-label="Website URL to scan"
+            >
+            <button type="button" id="clear-input-btn" class="clear-btn" title="Clear input" aria-label="Clear URL input">
+                &times;
+            </button>
+        </div>
+        <button type="submit" id="scan-submit-btn" class="btn btn-primary scan-btn">
+            <span class="btn-label">Analyze URL</span>
+        </button>
+    </form>
+
+    <div id="client-error" class="alert alert-error hidden" role="alert">
+        <span class="alert-badge">CHECK INPUT</span>
+        <span id="client-error-text"></span>
+    </div>
+
+    <!-- Animated scanning progress indicator (shown during scan) -->
+    <div id="scan-progress" class="scan-progress hidden" aria-live="polite">
+        <div class="radar-spinner" aria-hidden="true"></div>
+        <div class="progress-details">
+            <div class="progress-title">Running Heuristic Threat Scan...</div>
+            <div id="progress-step" class="progress-step">Validating URL format and scheme safety</div>
+            <div class="progress-bar-track">
+                <div id="progress-bar-fill" class="progress-bar-fill"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="sample-bar">
+        <span class="sample-label">Try safe synthetic test cases:</span>
+        <button type="button" class="sample-chip chip-low" data-sample="https://www.wikipedia.org/wiki/Computer_security">
+            Clean Example
+        </button>
+        <button type="button" class="sample-chip chip-medium" data-sample="http://account-portal.example-support.xyz/login">
+            Suspicious Pattern
+        </button>
+        <button type="button" class="sample-chip chip-high" data-sample="http://paypal.com@192.168.1.50:8080/signin%2Fverify%252Faccount">
+            High-Risk Phishing Lure
+        </button>
+    </div>
+</section>
+
+<section class="stats-grid" aria-label="Security Statistics">
+    <article class="stat-card panel">
+        <span class="stat-label">Total Scans</span>
+        <strong class="stat-value">{{ stats.total_scans }}</strong>
+        <span class="stat-meta">Avg score: {{ stats.avg_score }}/100</span>
+    </article>
+    <article class="stat-card panel stat-high">
+        <span class="stat-label">High Risk</span>
+        <strong class="stat-value">{{ stats.high_risk_count }}</strong>
+        <span class="stat-meta">Score 60 &ndash; 100</span>
+    </article>
+    <article class="stat-card panel stat-medium">
+        <span class="stat-label">Medium Risk</span>
+        <strong class="stat-value">{{ stats.medium_risk_count }}</strong>
+        <span class="stat-meta">Score 30 &ndash; 59</span>
+    </article>
+    <article class="stat-card panel stat-low">
+        <span class="stat-label">Low Risk</span>
+        <strong class="stat-value">{{ stats.low_risk_count }}</strong>
+        <span class="stat-meta">Score 0 &ndash; 29</span>
+    </article>
+</section>
+
+<section class="panel history-panel">
+    <div class="panel-header">
+        <div>
+            <h2>Recent Scan History</h2>
+            <p class="panel-sub">Click any past scan to reopen its full indicator breakdown.</p>
+        </div>
+        <div class="panel-actions">
+            {% if recent_scans %}
+            <a href="{{ url_for('history') }}" class="btn btn-ghost">View All</a>
+            <form action="{{ url_for('clear_scan_history') }}" method="POST" class="inline-form"
+                  onsubmit="return confirm('Clear all saved scan history? This cannot be undone.');">
+                <input type="hidden" name="next" value="index">
+                <button type="submit" class="btn btn-danger-ghost">Clear History</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if recent_scans %}
+    <div class="table-wrap">
+        <table class="scan-table">
+            <thead>
+                <tr>
+                    <th>Target URL</th>
+                    <th>Risk Score</th>
+                    <th>Classification</th>
+                    <th>Indicators</th>
+                    <th>Scanned At</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in recent_scans %}
+                <tr>
+                    <td class="url-cell" title="{{ item.normalized_url }}">
+                        <code>{{ item.normalized_url }}</code>
+                    </td>
+                    <td>
+                        <span class="score-inline score-{{ item.risk_slug }}">{{ item.risk_score }}/100</span>
+                    </td>
+                    <td>
+                        <span class="risk-badge risk-{{ item.risk_slug }}">{{ item.risk_level }}</span>
+                    </td>
+                    <td>{{ item.indicator_count }}</td>
+                    <td class="time-cell">{{ item.scanned_at }}</td>
+                    <td class="action-cell">
+                        <a href="{{ url_for('scan_result', scan_id=item.id) }}" class="btn btn-sm">Inspect</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>No URLs have been scanned yet. Paste a link above or click one of the synthetic examples to run your first scan.</p>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
